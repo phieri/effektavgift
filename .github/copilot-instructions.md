@@ -9,8 +9,8 @@
 - **Size**: Small codebase; focused on a handful of source files and generated static pages
 - **Languages**: TypeScript (strict mode), CSS3, HTML5
 - **Framework**: Vanilla TypeScript; no framework such as React, Vue, or Svelte
-- **Build Tool**: Vite 8.1.5
-- **TypeScript Version**: 7.0.2
+- **Build Tool**: Vite (see `package.json`)
+- **TypeScript Version**: see `package.json`
 - **Target Runtime**: Modern browsers with ES2022 support
 - **Deployment**: GitHub Pages through the workflow in `.github/workflows/deploy.yml`
 - **Base Path**: `/effektavgift/`
@@ -19,7 +19,7 @@
 ## Build and Validation Instructions
 
 ### Prerequisites
-- **Node.js**: 24.x is expected by CI; Node 20+ is usually sufficient for local work
+- **Node.js**: 24.x is expected by CI and recommended for local work
 - **Package Manager**: npm (package-lock.json is present)
 
 ### Installation
@@ -27,12 +27,6 @@ Always install dependencies before doing any build or TypeScript validation:
 ```bash
 npm ci
 ```
-If the repo has stale install state or missing dependencies, use a clean reinstall:
-```bash
-rm -rf node_modules dist
-npm ci
-```
-
 ### Build Commands (Execute in Order)
 
 1. **TypeScript check + production build**
@@ -67,18 +61,9 @@ npm ci
    - Quick validation when you want to check types without rebuilding assets
 
 ### Validation Steps
-- There is no linting or test harness configured for this project
-- TypeScript compilation with strict settings is the primary validation signal
+- Run `npm test` for the Node.js test suite.
+- TypeScript compilation with strict settings and the production build are the primary validation signals.
 - The GitHub Actions workflow in `.github/workflows/deploy.yml` validates the production build on pushes to `main`
-
-### Clean Build Process
-If you encounter build issues, use the repo's clean rebuild pattern:
-```bash
-rm -rf node_modules dist
-npm ci
-npm run build
-```
-This is the safest reset when dependencies or generated output are stale.
 
 ### Common Pitfalls
 - **Do NOT run `npm run build` before installing dependencies**. This can fail with missing TypeScript types such as:
@@ -101,19 +86,10 @@ Causes:
 - `node_modules` was not installed
 - stale dependency state after a partial install or manual edits to the lockfile
 
-Workaround:
-```bash
-rm -rf node_modules dist
-npm ci
-npm run build
-```
-This resolves the missing type definitions and ensures a clean build.
+Workaround: run `npm ci` to install the locked dependencies before rebuilding.
 
 ### Active company pages are filtered by date
 The app intentionally only exposes companies whose `effectiveDate` has arrived or does not exist. In the current build, only active companies are generated; the raw JSON file may include more entries than the built static pages.
-
-### Dependency audit notice
-A regular `npm ci` reports one high-severity audit warning from npm. This does not currently block a local build, but it is worth reviewing before making dependency updates.
 
 ## Project Layout and Architecture
 
@@ -128,10 +104,12 @@ A regular `npm ci` reports one high-severity audit warning from npm. This does n
 ├── src/
 │   ├── home.ts                 # Home page; company list + sorting + geolocation
 │   ├── display.ts              # Display page; per-company status + countdown
+│   ├── eltariff.ts             # Runtime validation for imported Eltariff data
 │   ├── tariff.ts               # Core business logic; holiday + tariff rules
 │   ├── utils.ts                # HTML escaping helper for XSS protection
 │   ├── style.css               # App styling
 │   └── companies.json          # Company metadata and tariff parameters
+├── test/                       # Node.js tests and API response fixture
 ├── index.html                  # Root entry point
 ├── package.json                # Dependencies and scripts
 ├── package-lock.json           # Exact locked dependency versions
@@ -199,13 +177,14 @@ A regular `npm ci` reports one high-severity audit warning from npm. This does n
 1. Check out the repository
 2. Set up Node 24 with npm cache
 3. Run `npm ci`
-4. Run `npm run build`
-5. Upload the generated `dist` artifact
+4. Run `npm test`
+5. Run `npm run build`
+6. Upload the generated `dist` artifact
 
 **Deploy job**:
 1. Deploy the Pages artifact to GitHub Pages
 
-**Important**: CI uses `npm ci` intentionally for reproducible installs.
+**Important**: CI uses `npm ci` intentionally for reproducible installs and runs `npm test` before building.
 
 ### Dependencies
 - No runtime dependencies; this is a client-side vanilla TypeScript app
@@ -226,6 +205,7 @@ A regular `npm ci` reports one high-severity audit warning from npm. This does n
 
 **When adding or modifying companies**: edit `src/companies.json`
 - Include required fields such as `id`, `name`, `highLoadMonths`, `highLoadHours`, `highLoadWeekdays`, and `coordinates`
+- Keep IDs to lowercase letters, digits, and hyphens; the build validates the complete company configuration
 - Use `effectiveDate` when a company should not yet appear in the public list
 - Rebuild so generated pages match the updated data
 
@@ -245,10 +225,10 @@ A regular `npm ci` reports one high-severity audit warning from npm. This does n
 - Prefer small CSS changes that match the current app patterns
 
 ### Validation Before Commit
-1. Run `npx tsc --noEmit`
-2. Run `npm run build`
-3. Confirm the generated `dist/` output exists
-4. Optionally preview locally with `npm run preview`
+1. Run `npm ci` when dependencies are not installed.
+2. Run `npm test`.
+3. Run `npm run build` and confirm generated `dist/` output exists.
+4. Optionally preview locally with `npm run preview`.
 
 ## Instructions for Agents
 
@@ -256,7 +236,7 @@ A regular `npm ci` reports one high-severity audit warning from npm. This does n
 
 **Key facts**:
 - This repository is intentionally small and focused; avoid unnecessary abstraction or framework changes
-- There is no test framework configured; rely on TypeScript checks and a production build for validation
+- Tests use Node.js's built-in test runner via `npm test`
 - There is no lint script configured in `package.json`
 - The app uses vanilla TypeScript and plain CSS; do not add a framework unless specifically requested
 - All time logic is performed client-side in Swedish local time; there is no backend API

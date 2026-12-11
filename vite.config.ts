@@ -17,21 +17,14 @@
 import { defineConfig } from 'vite'
 import * as path from 'path'
 import * as fs from 'fs'
+import { parseCompaniesData } from './src/tariff.ts'
+import { escapeHtml } from './src/utils.ts'
 
-// Load company data
-interface CompanyJSON {
-  id: string;
-  name: string;
-  highLoadMonths: number[];
-  highLoadHours: { start: number; end: number };
-  highLoadWeekdays: boolean;
-  effectiveDate?: string;
-  coordinates: { lat: number; lng: number };
-}
+const projectRoot = import.meta.dirname;
 
-const companiesData: CompanyJSON[] = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, './src/companies.json'), 'utf-8')
-);
+const companiesData = parseCompaniesData(JSON.parse(
+  fs.readFileSync(path.resolve(projectRoot, './src/companies.json'), 'utf-8')
+));
 
 const activeCompaniesData = companiesData.filter((company) => {
   if (!company.effectiveDate) {
@@ -42,24 +35,15 @@ const activeCompaniesData = companiesData.filter((company) => {
   return !Number.isNaN(effectiveDate.getTime()) && effectiveDate <= new Date();
 });
 
-// Helper function to escape HTML special characters for XSS prevention
-// This is duplicated from src/utils.ts because vite.config.ts runs in Node context
-// during build time and can't import from src/ TypeScript files
-function escapeHtml(text: string): string {
-  const map: { [key: string]: string } = {
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#039;'
-  };
-  return text.replace(/[&<>"']/g, (char) => map[char]);
-}
-
 // Helper function to safely serialize JSON for injection into HTML
 // Escapes special characters that could break out of script tags
 function safeJsonStringify(data: unknown): string {
-  return JSON.stringify(data)
+  const json = JSON.stringify(data);
+  if (json === undefined) {
+    throw new TypeError('Unable to serialize company data');
+  }
+
+  return json
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
     .replace(/&/g, '\\u0026')
@@ -73,8 +57,8 @@ export default defineConfig({
     outDir: 'dist',
     rollupOptions: {
       input: {
-        main: path.resolve(__dirname, 'index.html'),
-        display: path.resolve(__dirname, 'src/display.ts'),
+        main: path.resolve(projectRoot, 'index.html'),
+        display: path.resolve(projectRoot, 'src/display.ts'),
       },
       output: {
         entryFileNames: 'assets/[name].js',
@@ -102,7 +86,7 @@ export default defineConfig({
     {
       name: 'generate-company-pages',
       closeBundle() {
-        const distDir = path.resolve(__dirname, './dist');
+        const distDir = path.resolve(projectRoot, './dist');
         const basePath = '/effektavgift';
 
         console.log('\nGenerating static HTML pages for companies...');
