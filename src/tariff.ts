@@ -49,14 +49,97 @@ export interface PowerGridCompany {
   coordinates: Coordinates; // Coordinates of company HQ
 }
 
-// Utility function to parse company JSON data
-export const parseCompanyData = (companyJson: PowerGridCompany): PowerGridCompany => ({
-  ...companyJson,
-});
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-// Utility function to parse multiple companies
-export const parseCompaniesData = (companiesJson: PowerGridCompany[]): PowerGridCompany[] =>
-  companiesJson.map(parseCompanyData);
+function isHighLoadHours(value: unknown): value is PowerGridCompany['highLoadHours'] {
+  return isRecord(value) &&
+    typeof value.start === 'number' &&
+    Number.isInteger(value.start) &&
+    value.start >= 0 &&
+    typeof value.end === 'number' &&
+    Number.isInteger(value.end) &&
+    value.start < value.end &&
+    value.end <= 24;
+}
+
+function isCoordinates(value: unknown): value is Coordinates {
+  return isRecord(value) &&
+    typeof value.lat === 'number' &&
+    Number.isFinite(value.lat) &&
+    value.lat >= -90 &&
+    value.lat <= 90 &&
+    typeof value.lng === 'number' &&
+    Number.isFinite(value.lng) &&
+    value.lng >= -180 &&
+    value.lng <= 180;
+}
+
+function isMonthArray(value: unknown): value is number[] {
+  return Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((month) =>
+      typeof month === 'number' && Number.isInteger(month) && month >= 1 && month <= 12
+    );
+}
+
+function isIsoDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function parseCompanyData(value: unknown): PowerGridCompany {
+  if (!isRecord(value)) {
+    throw new TypeError('Invalid company data');
+  }
+
+  const {
+    id,
+    name,
+    highLoadMonths,
+    highLoadHours,
+    highLoadWeekdays,
+    effectiveDate,
+    coordinates,
+  } = value;
+
+  if (
+    typeof id !== 'string' ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
+    typeof name !== 'string' ||
+    name.trim().length === 0 ||
+    !isMonthArray(highLoadMonths) ||
+    !isHighLoadHours(highLoadHours) ||
+    typeof highLoadWeekdays !== 'boolean' ||
+    !isCoordinates(coordinates) ||
+    (effectiveDate !== undefined && !isIsoDate(effectiveDate))
+  ) {
+    throw new TypeError(`Invalid company data${typeof id === 'string' ? ` for "${id}"` : ''}`);
+  }
+
+  return {
+    id,
+    name,
+    highLoadMonths: [...highLoadMonths],
+    highLoadHours: { start: highLoadHours.start, end: highLoadHours.end },
+    highLoadWeekdays,
+    ...(effectiveDate === undefined ? {} : { effectiveDate }),
+    coordinates: { lat: coordinates.lat, lng: coordinates.lng },
+  };
+}
+
+export function parseCompaniesData(value: unknown): PowerGridCompany[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError('Expected company data to be an array');
+  }
+
+  return value.map(parseCompanyData);
+}
 
 // Cache for Swedish holidays by year to avoid unnecessary recalculation
 const holidayCache = new Map<number, readonly Date[]>();

@@ -17,22 +17,17 @@ Appen visar höglast- och låglasttider enligt de uppgifter som finns för respe
 
 ## Utveckling
 
+Kräver Node.js 24 eller senare och npm. Installera de låsta beroendena och verifiera ändringar med:
+
 ```bash
-# Installera beroenden
-npm install
-
-# Starta utvecklingsserver
-npm run dev
-
-# Bygg för produktion
-npm run build
-
-# Förhandsgranska produktionsbygget
-npm run preview
-
-# Kör tester
+npm ci
 npm test
+npm run build
 ```
+
+`npm run build` kör TypeScript-kontrollen och skapar produktionsbygget i `dist/`. Testerna körs med Node.js inbyggda testlöpare. Kör `npm run dev` för utvecklingsservern eller `npm run preview` för att visa produktionsbygget.
+
+Bolagsuppgifterna finns i `src/companies.json`. Varje bolag behöver ett säkert ID med gemener, siffror och bindestreck, höglastmånader mellan 1 och 12, ett timintervall, veckodagsinställning och giltiga koordinater. Bygget validerar filen och skapar en statisk sida för varje aktivt bolag.
 
 ## Eltariff-API
 
